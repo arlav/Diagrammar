@@ -1,6 +1,6 @@
 # `topogrammar` — implementation plan (viewer first)
 
-Status: P0, P1 and the `variants` branch (rules as data, free choice, pathways, Narkomfin → Unité) complete; see `docs/variants.md`. P2 (element data and shape rule packs) next. Date: 2026-10-03.
+Status: P0, P1, the `variants` branch (rules as data, free choice, pathways, Narkomfin → Unité; see `docs/variants.md`) and P2 (element data and shape rule packs; see `docs/shape_grammar.md`) complete. P3 (ledger and policy engine) next. Date: 2026-10-16.
 Source brief: `BRIEF_topogrammar_ClaudeCode (1).md`. Prototype: `domnarkomfin_grammar_files/`.
 
 ## 1. Decisions taken
@@ -176,6 +176,21 @@ Taken from `graph_grammar_report.json` and the brief, not from the READMEs.
 Two departures from section 7 of this plan: the server answers over plain HTTP rather than a
 WebSocket, since every action returns one scene; and picking uses three.js raycasting directly, which
 is fast enough at this size without `three-mesh-bvh`.
+
+## 12a. What P2 delivered
+
+Details, results and findings S1-S7 in `docs/shape_grammar.md`.
+
+- `topogrammar/elements/`: the 33 element types as data (`examples/narkomfin/elements/elements.yaml`),
+  validated on load, each built as one Cell carrying its symbol, IFC class, parameters and ports.
+  Decisions 1 and 2 and findings 6 and 8 applied.
+- `topogrammar/shape/`: every choice in the pack has a `shape:` block, run on `topologicpy.ShapeGrammar`
+  at the cells the graph matched, applied locally and put back into the shape; result cells are
+  labelled by markers with the graph's node ids. The Unité pack has shape faces for the rules it adds.
+- As built: 90 ShapeGrammar applications, none with an empty history, every LHS matched; 136 cells,
+  one per node of the composed graph except the interface; 168 party-wall faces carrying
+  `DV.WALL.PARTY` from the rule. About 87 s.
+- 66 tests, all passing on the OCC backend; 56 run without it.
 
 ## 13. What the M0 probe changes
 

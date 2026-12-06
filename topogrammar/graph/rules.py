@@ -160,8 +160,11 @@ class Rule:
         return out
 
     # -- applying ------------------------------------------------------------
-    def apply(self, state, site, env, pos_of=None):
-        """Execute the right-hand side at the site. Returns the ids of nodes created."""
+    def apply(self, state, site, env, pos_of=None, record=None):
+        """Execute the right-hand side at the site. Returns the ids of nodes created.
+
+        With `record` (a dict), also writes what the shape side needs to follow: `seen`, the matched
+        nodes' attributes as the rule saw them, and `names`, each variable's node id afterwards."""
         e = {**env, **dict(site.params)}
         names = {v: n for v, n in site.binding}                      # var -> node id, grows as nodes are made
         rhs = expand(self.spec.get("rhs") or {}, {**e, **{v: Ns(state.node(n)) for v, n in names.items()}})
@@ -225,6 +228,9 @@ class Rule:
             state.update_edge(names[a], names[b], **attrs(props, ns()))
         for f in rhs.get("flag") or []:
             state.flags.add(f)
+        if record is not None:
+            record["seen"] = {v: dict(ns._d) for v, ns in seen.items()}
+            record["names"] = dict(names)
         if pos_of is not None:
             for nid in created:
                 p = pos_of(nid)

@@ -40,3 +40,22 @@ the M0 probe that bear on a question are noted in `docs/occt8_probe.md`.
    (multi-origin) targets? That would let the ledger drop its own bookkeeping.
 
    *Answer:* pending
+
+## Found in P2 (docs/shape_grammar.md, section 4)
+
+6. `Topology.IsSimilar` depends on the vertex order of the largest faces (it builds its frames from
+   `Face.ThirdVertex`), so two congruent boxes can be reported as not similar: a storey cell cut out of
+   the mass does not match the box it is. Could it try the symmetric frames, or compare without the
+   vertex-order dependence? `ShapeGrammar` matching rests on it.
+
+   *Answer:* pending
+
+7. `Topology.Merge(cluster, cell)` returns None when the first operand is a Cluster of cells (built
+   with `Cluster.ByTopologies`), while `Impose`, `Slice` and `Imprint` accept it. Intended?
+
+   *Answer:* pending
+
+8. An Imprint that splits only the boundary faces of a cell reports the cell as `modified`. Would a
+   cell-level UNCHANGED (same volume, faces split) be a relation `History()` could carry?
+
+   *Answer:* pending

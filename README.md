@@ -6,7 +6,8 @@ checked against each other. First case study: Dom Narkomfin (Ginzburg & Milinis,
 
 The plan, its status and the findings so far are in [`docs/PLAN.md`](docs/PLAN.md). How rules are written
 as data, how choices and pathways work, and the Narkomfin → Unité transformation are in
-[`docs/variants.md`](docs/variants.md).
+[`docs/variants.md`](docs/variants.md). The element dictionary and the shape grammar that follows the
+graph are in [`docs/shape_grammar.md`](docs/shape_grammar.md).
 
 ## Set up
 
@@ -31,7 +32,7 @@ While working on the viewer itself, run `npm run dev` in `viewer/web` beside the
 ## Test
 
 ```bash
-micromamba run -n topogrammar python -m pytest
+TOPOLOGICPY_CORE_BACKEND=pythonocc micromamba run -n topogrammar python -m pytest
 TOPOLOGICPY_CORE_BACKEND=pythonocc micromamba run -n topogrammar python scripts/probe_occt8.py
 ```
 
@@ -40,9 +41,12 @@ TOPOLOGICPY_CORE_BACKEND=pythonocc micromamba run -n topogrammar python scripts/
 | Path | Contents |
 |---|---|
 | `topogrammar/graph/` | graph state on `TGraph`; patterns, rules as data, packs, derivations with offers and pathways; metrics, VF2 comparison |
+| `topogrammar/elements/` | the element dictionary as data: profiles, prisms, `ElementDictionary` |
+| `topogrammar/shape/` | the shape grammar on `topologicpy.ShapeGrammar`, following a graph derivation cell for node |
 | `topogrammar/scene/` | the scene contract the viewer draws |
-| `examples/narkomfin/graph/` | the Narkomfin rule pack: `pack.yaml`, `rules.yaml`, the interpreter, recorded pathways |
+| `examples/narkomfin/graph/` | the Narkomfin rule pack: `pack.yaml`, `rules.yaml` (graph and shape faces of each rule), the interpreter, recorded pathways |
 | `examples/unite/graph/` | the Unité d'Habitation as a transformation of the Narkomfin pack |
+| `examples/narkomfin/elements/` | the 33 Narkomfin element types (`elements.yaml`) and the prototype's output |
 | `examples/narkomfin/golden/` | the prototype's recorded graphs and report |
 | `viewer/server/`, `viewer/web/` | the viewer |
 | `domnarkomfin_grammar_files/` | the prototype, kept for reference |

@@ -11,7 +11,13 @@
   verb: "∅ → mass"
   grammar: GA
   description: One node of type mass, the block as a single prism.
-  shape: {operation: axiom prism}
+  shape:
+    note: axiom prism
+    operation: axiom
+    frame: [0, 0, 0]
+    output: {box: [0, "=P.bays * D.bay", 0, "=D.depth", 0, "=D.pilotis + P.levels * D.storey"]}
+    labels:
+      m: {at: ["=P.bays * D.bay / 2", "=D.depth / 2", 1.0]}
   group: axiom
   label: the block
   nac:
@@ -27,7 +33,16 @@
   grammar: GA
   symbols: [CO.PIL]
   description: The block is lifted on pilotis. The ground plane becomes a node in its own right, joined to the mass by 'supports' (access none), which is what makes the pilotis legible to the graph.
-  shape: {operation: SPLIT-Z}
+  shape:
+    note: SPLIT-Z
+    operation: slice
+    target: [m]
+    lhs: {box: [0, "=P.bays * D.bay", 0, "=D.depth", 0, "=D.pilotis + P.levels * D.storey"]}
+    output: {plane: z, at: "=D.pilotis"}
+    faces: {rel: supports, access: none}
+    labels:
+      g: {at: ["=P.bays * D.bay / 2", "=D.depth / 2", "=D.pilotis / 2"]}
+      u: {at: ["=P.bays * D.bay / 2", "=D.depth / 2", "=D.pilotis + 1.0"]}
   group: lift
   label: the block
   lhs:
@@ -47,7 +62,16 @@
   grammar: GA
   symbols: [SL.BAY, SL.ROOF]
   description: The mass becomes a chain of storey nodes on 'above' edges (access none).
-  shape: {operation: repeated SPLIT-Z}
+  shape:
+    note: repeated SPLIT-Z
+    operation: slice
+    target: [m]
+    lhs: {box: [0, "=P.bays * D.bay", 0, "=D.depth", 0, "=n * D.storey"]}
+    output:
+      - {plane: z, at: "=j * D.storey", for: "j in range(1, n)"}
+    faces: {rel: above, access: none, Symbol: SL.BAY}
+    labels:
+      L[j]: {at: ["=P.bays * D.bay / 2", "=D.depth / 2", "=(j - 0.5) * D.storey"], for: "j in range(1, n + 1)"}
   params: {n: "=[P.levels]"}
   group: stack
   label: "=f'{n} storeys'"
@@ -69,7 +93,16 @@
   grammar: GA
   symbols: [DV.WALL.PARTY, CO.RECT, SL.BAY]
   description: A storey is divided on the bay rhythm. The bays are chained by 'party' edges whose access is NONE, so the subdivision creates adjacency without access; every later rule has to supply the access explicitly.
-  shape: {operation: SPLIT-X + wall/column pair}
+  shape:
+    note: SPLIT-X; the cut faces are the party walls
+    operation: slice
+    target: [s]
+    lhs: {box: [0, "=n * D.bay", 0, "=D.depth", 0, "=D.storey"]}
+    output:
+      - {plane: x, at: "=i * D.bay", for: "i in range(1, n)"}
+    faces: {rel: party, access: none, Symbol: DV.WALL.PARTY}
+    labels:
+      b[i]: {at: ["=(i + 0.5) * D.bay", "=D.depth / 2", "=D.storey / 2"], for: "i in range(n)"}
   params: {n: "=[P.bays]"}
   group: "bay rhythm"
   label: "storey L{s.level}"
@@ -105,7 +138,16 @@
   grammar: GA
   symbols: [SP.CORRIDOR, DV.WALL.CORR, OP.DOOR]
   description: A bay is split into a corridor segment and the band behind it, with one door between them. Segments on one level chain into an internal street (access open); each band has exactly one door to it.
-  shape: {operation: SPLIT-Y + door wall}
+  shape:
+    note: SPLIT-Y; the cut face is the corridor wall with its door
+    operation: slice
+    target: [b]
+    lhs: {box: [0, "=D.bay", 0, "=D.depth", 0, "=D.storey"]}
+    output: {plane: y, at: "=D.corridor"}
+    faces: {rel: door, access: door, Symbol: DV.WALL.CORR}
+    labels:
+      c: {at: ["=D.bay / 2", "=D.corridor / 2", "=D.storey / 2"]}
+      b: {at: ["=D.bay / 2", "=(D.corridor + D.depth) / 2", "=D.storey / 2"]}
   group: "street on L{b.level}"
   label: "bay {b.bay}, L{b.level}"
   lhs:
@@ -142,7 +184,15 @@
   grammar: GA
   symbols: [SP.CELL.K, SP.CELL.F, CI.STAIR.K, CI.STAIR.F]
   description: A run of k stacked bands in one bay, entered from the street on level ci of the run, becomes ONE dwelling. The door to the street survives, the internal 'above' edges dissolve. k and ci decide the section - L, U, Gamma or Z - and one street serves k floors.
-  shape: {operation: merge stack - corridor notch}
+  shape:
+    note: the stacked bands are replaced by one cell of the section (k, ci)
+    operation: impose
+    target: "=[f'b{j}' for j in range(k)]"
+    lhs:
+      - {box: [0, "=D.bay", "=D.corridor if j == ci else 0", "=D.depth", "=j * D.storey", "=(j + 1) * D.storey"], for: "j in range(k)"}
+    output: {prism: {profile: section, args: ["=k", "=ci", "=D.depth", "=D.corridor", "=D.storey", 0], axis: x, a0: 0, a1: "=D.bay"}}
+    labels:
+      d: {at: ["=D.bay / 2", "=(D.corridor + D.depth) / 2", "=(ci + 0.5) * D.storey"]}
   params: {k: [2, 3, 4], ci: "=range(k)"}
   group: "=f'{kind(k, ci)} cell: {k} levels, entered on level {ci}'"
   label: "=f'bay {b0.bay}, L{b0.level}-L{b0.level + k - 1}'"
@@ -169,7 +219,7 @@
   grammar: GA
   symbols: [SP.CELL.E]
   description: A band within two bays of a stair core, with something above it, becomes a one-level flat entered from the stair lobby. It is the degenerate case of the cell rule, k = 1, no street.
-  shape: {operation: relabel}
+  shape: {note: labels only, operation: relabel, target: [b]}
   group: "end units on L{b.level}"
   label: "bay {b.bay}, L{b.level}"
   lhs:
@@ -208,7 +258,7 @@
   grammar: GA
   symbols: [SP.STAIRWELL, CI.FLIGHT, CI.LANDING, DV.WALL.CORE]
   description: A bay becomes a stairwell. Stacked stairwells chain by 'stair' edges (access stair), the only vertical access in the graph, and the lobby opens onto the street and the dwellings beside it.
-  shape: {operation: relabel + flights}
+  shape: {note: labels only; the flights are realised from the element dictionary, operation: relabel, target: [b]}
   group: "core on line {b.bay}"
   label: "bay {b.bay}, L{b.level}"
   lhs:
@@ -312,7 +362,7 @@
   grammar: GA
   symbols: [SL.ROOF, EN.PARAPET, EN.WALL.END]
   description: A bay with nothing above it is roof zone. A bay left anywhere below stays a non-terminal, and is reported as such.
-  shape: {operation: parapet}
+  shape: {note: labels only, operation: relabel, target: [b]}
   group: roof
   label: "bay {b.bay}, L{b.level}"
   lhs:
@@ -332,7 +382,14 @@
   verb: "top of a core → penthouse"
   grammar: GA
   description: A terminal dwelling attached to the top of a core.
-  shape: {operation: attach}
+  shape:
+    note: ATTACH on the roof
+    operation: merge
+    frame: ["=D.penthouse_from * P.bays * D.bay", "=D.depth / 2", "=D.pilotis + s.level * D.storey"]
+    output: {box: [0, "=(D.penthouse_to - D.penthouse_from) * P.bays * D.bay", 0, "=D.depth / 2", 0, "=D.storey"]}
+    faces: {rel: above, access: none, Symbol: SL.ROOF}
+    labels:
+      p: {at: ["=(D.penthouse_to - D.penthouse_from) * P.bays * D.bay / 2", "=D.depth / 4", "=D.storey / 2"]}
   group: penthouse
   label: "core on line {s.bay}"
   lhs:
@@ -357,7 +414,15 @@
   identity: true
   symbols: [EN.SPAND, EN.WIN.RIBBON]
   description: IDENTITY on the graph. The facade split (spandrel + ribbon, or spandrel 0 for a curtain wall) changes no node and no edge. It stays in the rule list as the honest record that shape and graph grammars are not in bijection; envelope is style, and the graph cannot see it.
-  shape: {operation: SPLIT-Z (parametric h)}
+  shape:
+    note: SPLIT-Z of the long facades at the spandrel height, imprinted; no cell is cut
+    operation: imprint
+    frame: [0, 0, 0]
+    output:
+      - {face: [[0, 0, "=D.pilotis + (lv - 1) * D.storey"], ["=P.bays * D.bay", 0, "=D.pilotis + (lv - 1) * D.storey"], ["=P.bays * D.bay", 0, "=D.pilotis + (lv - 1) * D.storey + D.spandrel"], [0, 0, "=D.pilotis + (lv - 1) * D.storey + D.spandrel"]], faces: {Symbol: EN.SPAND}, for: "lv in range(1, P.levels + 1)"}
+      - {face: [[0, 0, "=D.pilotis + (lv - 1) * D.storey + D.spandrel"], ["=P.bays * D.bay", 0, "=D.pilotis + (lv - 1) * D.storey + D.spandrel"], ["=P.bays * D.bay", 0, "=D.pilotis + lv * D.storey"], [0, 0, "=D.pilotis + lv * D.storey"]], faces: {Symbol: EN.WIN.RIBBON}, for: "lv in range(1, P.levels + 1)"}
+      - {face: [[0, "=D.depth", "=D.pilotis + (lv - 1) * D.storey"], ["=P.bays * D.bay", "=D.depth", "=D.pilotis + (lv - 1) * D.storey"], ["=P.bays * D.bay", "=D.depth", "=D.pilotis + (lv - 1) * D.storey + D.spandrel"], [0, "=D.depth", "=D.pilotis + (lv - 1) * D.storey + D.spandrel"]], faces: {Symbol: EN.SPAND}, for: "lv in range(1, P.levels + 1)"}
+      - {face: [[0, "=D.depth", "=D.pilotis + (lv - 1) * D.storey + D.spandrel"], ["=P.bays * D.bay", "=D.depth", "=D.pilotis + (lv - 1) * D.storey + D.spandrel"], ["=P.bays * D.bay", "=D.depth", "=D.pilotis + lv * D.storey"], [0, "=D.depth", "=D.pilotis + lv * D.storey"]], faces: {Symbol: EN.WIN.RIBBON}, for: "lv in range(1, P.levels + 1)"}
   group: facade
   label: the envelope
   lhs:
@@ -374,7 +439,13 @@
   verb: "∅ → mass + interface"
   grammar: GB
   description: A second axiom, plus ONE interface node standing for the block's street. Grammar B sees nothing else of grammar A, which is what lets the two be varied independently.
-  shape: {operation: axiom prism}
+  shape:
+    note: a second axiom prism, merged into the shape so far
+    operation: axiom
+    frame: ["=at(D.cb_origin, 0)", "=at(D.cb_origin, 1)", 0]
+    output: {box: [0, "=D.cb_length", 0, "=D.cb_depth", 0, "=P.cb_levels * D.storey"]}
+    labels:
+      m: {at: ["=D.cb_length / 2", "=D.cb_depth / 2", 1.0]}
   group: axiom
   label: the condenser
   nac:
@@ -390,7 +461,16 @@
   verb: "mass → storey × n"
   grammar: GB
   description: The same stacking production as in grammar A.
-  shape: {operation: repeated SPLIT-Z}
+  shape:
+    note: repeated SPLIT-Z
+    operation: slice
+    target: [m]
+    lhs: {box: [0, "=D.cb_length", 0, "=D.cb_depth", 0, "=n * D.storey"]}
+    output:
+      - {plane: z, at: "=j * D.storey", for: "j in range(1, n)"}
+    faces: {rel: above, access: none, Symbol: SL.BAY}
+    labels:
+      CB[j]: {at: ["=D.cb_length / 2", "=D.cb_depth / 2", "=(j + 0.5) * D.storey"], for: "j in range(n)"}
   params: {n: "=[P.cb_levels]"}
   group: stack
   label: "=f'{n} storeys'"
@@ -410,7 +490,16 @@
   grammar: GB
   symbols: [SP.HALL]
   description: Two stacked storeys become one double-height hall. The same contraction as the cell rule with the opposite programme, a collective room instead of a dwelling. The result is a node of high degree, which is the graph-theoretic definition of a social condenser.
-  shape: {operation: UNION of two storeys}
+  shape:
+    note: the slab between two storeys goes; one double-height cell takes their place
+    operation: impose
+    target: [a, b]
+    lhs:
+      - {box: [0, "=D.cb_length", 0, "=D.cb_depth", 0, "=D.storey"]}
+      - {box: [0, "=D.cb_length", 0, "=D.cb_depth", "=D.storey", "=2 * D.storey"]}
+    output: {box: [0, "=D.cb_length", 0, "=D.cb_depth", 0, "=2 * D.storey"]}
+    labels:
+      h: {at: ["=D.cb_length / 2", "=D.cb_depth / 2", "=D.storey"]}
   group: hall
   label: "CB L{a.level}-L{b.level}"
   lhs:
@@ -429,7 +518,16 @@
   verb: "hall + storey → taller hall"
   grammar: GB
   description: The hall absorbs the storey above or below it.
-  shape: {operation: UNION}
+  shape:
+    note: the hall absorbs the storey above or below it
+    operation: impose
+    target: [h, s]
+    lhs:
+      - {box: [0, "=D.cb_length", 0, "=D.cb_depth", "=D.storey if s.level < h.level else 0", "=(h.levels + (1 if s.level < h.level else 0)) * D.storey"]}
+      - {box: [0, "=D.cb_length", 0, "=D.cb_depth", "=0 if s.level < h.level else h.levels * D.storey", "=(1 if s.level < h.level else h.levels + 1) * D.storey"]}
+    output: {box: [0, "=D.cb_length", 0, "=D.cb_depth", 0, "=(h.levels + 1) * D.storey"]}
+    labels:
+      g: {at: ["=D.cb_length / 2", "=D.cb_depth / 2", "=D.storey / 2"]}
   group: hall
   label: "CB L{s.level}"
   lhs:
@@ -449,7 +547,17 @@
   grammar: GB
   symbols: [SL.GALL]
   description: A gallery joined to the hall by an 'open' edge, no wall, no door. The open edge is what distinguishes a gallery from a room.
-  shape: {operation: SUBTRACT curved void}
+  shape:
+    note: the gallery floor and its open edge cut the hall's top level; the cut along the bite is open
+    operation: slice
+    target: [h]
+    lhs: {box: [0, "=D.cb_length", 0, "=D.cb_depth", 0, "=h.levels * D.storey"]}
+    output:
+      - {polygon: {profile: bitten, args: ["=D.cb_length", "=D.gallery_depth", "=D.gallery_bite_from", "=D.gallery_bite", 20], axis: z, at: "=(h.levels - 1) * D.storey"}, faces: {rel: above, access: none, Symbol: SL.GALL}}
+      - {fence: {path: "=gallery_edge(D.cb_length, D.gallery_depth, D.gallery_bite_from, D.gallery_bite)", z0: "=(h.levels - 1) * D.storey", z1: "=h.levels * D.storey"}, faces: {rel: open, access: open}}
+    labels:
+      g: {at: ["=D.cb_length / 2", "=D.gallery_depth / 3", "=(h.levels - 0.5) * D.storey"]}
+      h: {at: ["=D.cb_length / 2", "=D.cb_depth / 2", "=D.storey / 2"]}
   group: gallery
   label: the hall
   lhs:
@@ -471,7 +579,15 @@
   grammar: GB
   symbols: [SP.STAIRWELL, CI.FLIGHT]
   description: A core strip attached to the hall's north face. It overshoots the roof by one level, which is what gives the condenser its roof terrace.
-  shape: {operation: ATTACH on a face port}
+  shape:
+    note: ATTACH a stack of core cells on the north face
+    operation: merge
+    frame: ["=at(D.cb_origin, 0)", "=at(D.cb_origin, 1) + D.cb_depth", 0]
+    output:
+      - {box: [0, "=D.cb_core_length", 0, "=D.cb_core_depth", "=j * D.storey", "=(j + 1) * D.storey"], for: "j in range(n)"}
+    faces: {rel: stair, access: none}
+    labels:
+      CBS[j]: {at: ["=D.cb_core_length / 2", "=D.cb_core_depth / 2", "=(j + 0.5) * D.storey"], for: "j in range(n)"}
   params: {n: "=[P.cb_core_levels]"}
   group: core
   label: "=f'{n} levels'"
@@ -509,7 +625,12 @@
   identity: true
   symbols: [EN.WIN.CURT]
   description: IDENTITY, as in grammar A. The curtain wall is the same facade rule with the split height at zero.
-  shape: {operation: SPLIT-Z with h = 0}
+  shape:
+    note: the east face imprinted storey by storey, one curtain pane per level (the facade split with spandrel 0)
+    operation: imprint
+    frame: ["=at(D.cb_origin, 0) + D.cb_length", "=at(D.cb_origin, 1)", 0]
+    output:
+      - {face: [[0, 0, "=lv * D.storey"], [0, "=D.cb_depth", "=lv * D.storey"], [0, "=D.cb_depth", "=(lv + 1) * D.storey"], [0, 0, "=(lv + 1) * D.storey"]], faces: {Symbol: EN.WIN.CURT}, for: "lv in range(P.cb_levels)"}
   group: facade
   label: the condenser envelope
   lhs:
@@ -526,7 +647,13 @@
   grammar: GB
   symbols: [SP.BRIDGE]
   description: The single production that joins the two grammars, through the interface node. In the composed graph the bridge is a cut vertex; remove it and the communal programme is stranded.
-  shape: {operation: ATTACH}
+  shape:
+    note: ATTACH one cell from the condenser core to the block's south face
+    operation: merge
+    frame: [0, "=at(D.cb_origin, 1) + D.cb_depth + D.cb_core_depth", "=D.pilotis + (c.level - 1) * D.storey"]
+    output: {box: [0, "=D.bridge_width", 0, "=-(at(D.cb_origin, 1) + D.cb_depth + D.cb_core_depth)", 0, "=D.storey"]}
+    labels:
+      b: {at: ["=D.bridge_width / 2", "=-(at(D.cb_origin, 1) + D.cb_depth + D.cb_core_depth) / 2", "=D.storey / 2"]}
   group: bridge
   label: "to the street at bay {c.bay}, L{c.level}"
   lhs:

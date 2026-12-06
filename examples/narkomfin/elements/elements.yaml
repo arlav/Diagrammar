@@ -1,0 +1,526 @@
+# The Dom Narkomfin element dictionary: the alphabet of terminals, as data.
+#
+# Ported from the prototype's narkomfin_element_dictionary.py (files (16)); `prototype_elements.json`
+# beside this file is its output, kept for comparison. Each element sits in its own canonical frame:
+#
+#   slabs / plates   x 0..length, y 0..depth, z -thickness..0      (z = 0 is the finished floor)
+#   walls            x 0..length, y -t/2..t/2, z 0..height          (x = the run, y = the thickness)
+#   columns          centred on x = y = 0, z 0..height
+#   panes            x 0..width, y -t/2..t/2, z 0..height
+#   spaces           x 0..length, y 0..depth, z 0..height
+#
+# Values: a literal, or "=expr" over the constants (C.*) and the element's own parameters, which may be
+# overridden when the element is built. `geometry` is a prism: a profile (see
+# topogrammar/elements/geometry.py) extruded along an axis from a0 to a1. Ports are attachment points
+# with the direction they face. `count` is an integer or null; `count_note` says why it is not exact.
+#
+# Changes from the prototype (docs/PLAN.md sections 10 and 11):
+#   SP.CORRIDOR is 1.80 deep, not 1.29 (decision 2)
+#   SP.CELL.K and SP.CELL.F are built by the section rule from (levels, corridor_level), so they are an
+#     L and a U, not cuboids (finding 6); their entrance ports sit on the corridor face
+#   counts are integers or null, with the prose in count_note (finding 8)
+
+model: Dom Narkomfin (Ginzburg & Milinis, 1928-30)
+version: 1.0.0
+
+constants:
+  bay: 3.66
+  depth: 9.90
+  storey: 2.80
+  pilotis_storey: 2.50
+  slab: 0.30
+  wall_ext: 0.30
+  wall_corridor: 0.20
+  partition: 0.10
+  pane: 0.05
+  spandrel: 1.00
+  corridor: 1.80
+  door_width: 0.90
+  door_height: 2.10
+  wc_door_width: 0.70
+  column_x: 0.30
+  column_y: 0.40
+  pilotis_radius: 0.25
+  stair_width: 1.50
+  flight_thickness: 0.25
+
+categories: [Structure, Envelope, Division, Circulation, Opening, Space]
+
+elements:
+  # ------------------------------------------------------------------ Structure
+  - symbol: SL.BAY
+    name: Bay floor slab
+    category: Structure
+    ifc: IfcSlab
+    params: {length: "=C.bay", depth: "=C.depth", thickness: "=C.slab"}
+    geometry: {profile: rect, args: [0, "=length", 0, "=depth"], axis: z, a0: "=-thickness", a1: 0}
+    ports:
+      - {name: top, at: ["=length / 2", "=depth / 2", 0], faces: [0, 0, 1]}
+      - {name: soffit, at: ["=length / 2", "=depth / 2", "=-thickness"], faces: [0, 0, -1]}
+      - {name: edge_W, at: [0, "=depth / 2", "=-thickness / 2"], faces: [-1, 0, 0]}
+      - {name: edge_E, at: ["=length", "=depth / 2", "=-thickness / 2"], faces: [1, 0, 0]}
+      - {name: edge_S, at: ["=length / 2", 0, "=-thickness / 2"], faces: [0, -1, 0]}
+      - {name: edge_N, at: ["=length / 2", "=depth", "=-thickness / 2"], faces: [0, 1, 0]}
+    count: 110
+    where: every bay of every level of the residential block
+    grammar_role: the unit of horizontal subdivision; SPLIT-X of a slab band generates the bay rhythm
+
+  - symbol: SL.STRIP
+    name: Partial slab strip (corridor / hall band)
+    category: Structure
+    ifc: IfcSlab
+    params: {length: "=C.bay", depth: 3.38, thickness: "=C.slab"}
+    geometry: {profile: rect, args: [0, "=length", 0, "=depth"], axis: z, a0: "=-thickness", a1: 0}
+    ports:
+      - {name: top, at: ["=length / 2", "=depth / 2", 0], faces: [0, 0, 1]}
+      - {name: edge_N, at: ["=length / 2", "=depth", "=-thickness / 2"], faces: [0, 1, 0]}
+    count: 16
+    where: "L4 of the F bays: the corridor + entrance-hall band, leaving the living room double height"
+    grammar_role: produced by SUBTRACT of a void volume from SL.BAY; the rule that makes the F duplex
+
+  - symbol: SL.BALC
+    name: Balcony slab strip
+    category: Structure
+    ifc: IfcSlab
+    params: {length: "=C.bay", depth: 2.30, thickness: "=C.slab"}
+    geometry: {profile: rect, args: [0, "=length", 0, "=depth"], axis: z, a0: "=-thickness", a1: 0}
+    ports:
+      - {name: top, at: ["=length / 2", "=depth / 2", 0], faces: [0, 0, 1]}
+      - {name: edge_N, at: ["=length / 2", "=depth", "=-thickness / 2"], faces: [0, 1, 0]}
+      - {name: parapet_seat, at: ["=length / 2", 0.10, 0], faces: [0, 0, 1]}
+    count: 21
+    where: L1 south side, the full length of the block
+    grammar_role: OFFSET-Y of SL.BAY beyond the facade line; carries EN.PARAPET
+
+  - symbol: SL.BALC.SEMI
+    name: Semicircular balcony
+    category: Structure
+    ifc: IfcSlab
+    params: {radius: 2.40, thickness: "=C.slab"}
+    geometry: {profile: disc, args: ["=radius", 90, 270], axis: z, a0: "=-thickness", a1: 0}
+    ports:
+      - {name: top, at: ["=-radius / 2", 0, 0], faces: [0, 0, 1]}
+      - {name: wall_face, at: [0, 0, "=-thickness / 2"], faces: [1, 0, 0]}
+    count: 4
+    where: west gable, L2-L5
+    grammar_role: "a curved terminal: rotational rule applied to the end wall, not derivable by orthogonal splits"
+
+  - symbol: SL.GALL
+    name: Gallery slab with curved edge
+    category: Structure
+    ifc: IfcSlab
+    params: {length: 10.65, depth: 7.52, thickness: "=C.slab", bite_from: 3.91, bite_depth: 0.97}
+    attributes: {bite: elliptical}
+    geometry: {profile: bitten, args: ["=length", "=depth", "=bite_from", "=bite_depth", 20], axis: z, a0: "=-thickness", a1: 0}
+    ports:
+      - {name: top, at: [5.3, 3.5, 0], faces: [0, 0, 1]}
+      - {name: curved_edge, at: [7.3, "=depth - bite_depth", "=-thickness / 2"], faces: [0, 1, 0]}
+    count: 1
+    where: "condenser: the gallery over the double-height hall"
+    grammar_role: SUBTRACT of a curved void from a full slab; the only non-orthogonal horizontal element
+
+  - symbol: SL.ROOF
+    name: Roof slab (bay)
+    category: Structure
+    ifc: IfcRoof
+    params: {length: "=C.bay", depth: "=C.depth", thickness: "=C.slab"}
+    geometry: {profile: rect, args: [0, "=length", 0, "=depth"], axis: z, a0: "=-thickness", a1: 0}
+    ports:
+      - {name: top, at: ["=length / 2", "=depth / 2", 0], faces: [0, 0, 1]}
+    count: 25
+    where: top of both blocks
+    grammar_role: "terminal: the last slab of a vertical repetition stops the STACK-Z rule"
+
+  - symbol: CO.PIL
+    name: Pilotis (round column)
+    category: Structure
+    ifc: IfcColumn
+    params: {diameter: "=2 * C.pilotis_radius", height: "=C.pilotis_storey - C.slab"}
+    attributes: {profile: circular}
+    geometry: {profile: circle, args: ["=diameter / 2"], axis: z, a0: 0, a1: "=height"}
+    ports:
+      - {name: base, at: [0, 0, 0], faces: [0, 0, -1]}
+      - {name: head, at: [0, 0, "=height"], faces: [0, 0, 1]}
+    count: 69
+    where: ground floor, three rows at y = 8.72 / 12.41 / 16.20
+    grammar_role: the free-standing terminal that lets the ground plane stay open; marks the pilotis storey
+
+  - symbol: CO.RECT
+    name: Column (rectangular, in the party wall)
+    category: Structure
+    ifc: IfcColumn
+    params: {width: "=C.column_x", depth: "=C.column_y", height: "=C.storey - C.slab"}
+    attributes: {profile: rectangular}
+    geometry: {profile: rect, args: ["=-width / 2", "=width / 2", "=-depth / 2", "=depth / 2"], axis: z, a0: 0, a1: "=height"}
+    ports:
+      - {name: base, at: [0, 0, 0], faces: [0, 0, -1]}
+      - {name: head, at: [0, 0, "=height"], faces: [0, 0, 1]}
+      - {name: wall_W, at: ["=-width / 2", 0, "=height / 2"], faces: [-1, 0, 0]}
+      - {name: wall_E, at: ["=width / 2", 0, "=height / 2"], faces: [1, 0, 0]}
+    count: 352
+    where: all upper levels, flush with the party walls on the same three rows
+    grammar_role: the column absorbed into the division; walls are SPLIT by it (hence the _s0/_s1 pieces)
+
+  - symbol: CO.RND.INT
+    name: Interior round column
+    category: Structure
+    ifc: IfcColumn
+    params: {diameter: "=2 * C.pilotis_radius", height: "=C.storey - C.slab"}
+    attributes: {profile: circular}
+    geometry: {profile: circle, args: ["=diameter / 2"], axis: z, a0: 0, a1: "=height"}
+    ports:
+      - {name: base, at: [0, 0, 0], faces: [0, 0, -1]}
+      - {name: head, at: [0, 0, "=height"], faces: [0, 0, 1]}
+    count: 6
+    where: condenser hall, in front of the glazed east face
+    grammar_role: "free column inside a space: does not divide it, so the graph keeps one node"
+
+  # ------------------------------------------------------------------ Envelope
+  - symbol: EN.SPAND
+    name: Spandrel band
+    category: Envelope
+    ifc: IfcWall
+    params: {length: "=C.bay", thickness: "=C.wall_ext", height: "=C.spandrel"}
+    geometry: {profile: rect, args: [0, "=length", "=-thickness / 2", "=thickness / 2"], axis: z, a0: 0, a1: "=height"}
+    ports:
+      - {name: base, at: ["=length / 2", 0, 0], faces: [0, 0, -1]}
+      - {name: head, at: ["=length / 2", 0, "=height"], faces: [0, 0, 1]}
+      - {name: out, at: ["=length / 2", "=-thickness / 2", "=height / 2"], faces: [0, -1, 0]}
+      - {name: in, at: ["=length / 2", "=thickness / 2", "=height / 2"], faces: [0, 1, 0]}
+    count: null
+    count_note: about 180 pieces
+    where: both long facades of both blocks, every level
+    grammar_role: lower half of the SPLIT-Z of a facade panel; pairs with EN.WIN.RIBBON
+
+  - symbol: EN.WIN.RIBBON
+    name: Ribbon window (single pane)
+    category: Envelope
+    ifc: IfcWindow
+    params: {length: "=C.bay", thickness: "=C.pane", height: "=C.storey - C.slab - C.spandrel"}
+    attributes: {glazing: single pane, full bay}
+    geometry: {profile: rect, args: [0, "=length", "=-thickness / 2", "=thickness / 2"], axis: z, a0: 0, a1: "=height"}
+    ports:
+      - {name: base, at: ["=length / 2", 0, 0], faces: [0, 0, -1]}
+      - {name: head, at: ["=length / 2", 0, "=height"], faces: [0, 0, 1]}
+      - {name: out, at: ["=length / 2", "=-thickness / 2", "=height / 2"], faces: [0, -1, 0]}
+    count: null
+    count_note: about 200 panes
+    where: both long facades, continuous from party wall to party wall
+    grammar_role: "upper half of the facade SPLIT-Z; the rule keeps it CONTINUOUS across bays, which is the signature of the style - a bay-wise pane would be the wrong grammar"
+
+  - symbol: EN.WIN.CURT
+    name: Curtain wall (storey-high pane)
+    category: Envelope
+    ifc: IfcWindow
+    params: {length: 10.56, thickness: "=C.pane", height: "=C.storey - C.slab"}
+    geometry: {profile: rect, args: [0, "=length", "=-thickness / 2", "=thickness / 2"], axis: z, a0: 0, a1: "=height"}
+    ports:
+      - {name: base, at: ["=length / 2", 0, 0], faces: [0, 0, -1]}
+      - {name: out, at: ["=length / 2", "=-thickness / 2", "=height / 2"], faces: [0, -1, 0]}
+    count: 5
+    where: condenser east face, one pane per storey (fully glazed)
+    grammar_role: "degenerate case of the facade SPLIT-Z with spandrel = 0; the 'social condenser' reading"
+
+  - symbol: EN.WIN.CURVED
+    name: Curved glazing
+    category: Envelope
+    ifc: IfcWindow
+    params: {radius: 3.16, thickness: "=C.pane", height: "=C.pilotis_storey - C.slab", sweep: 180}
+    geometry: {profile: arc, args: ["=radius - thickness / 2", "=radius + thickness / 2", "=-sweep / 2", "=sweep / 2"], axis: z, a0: 0, a1: "=height"}
+    ports:
+      - {name: base, at: [0, 0, 0], faces: [0, 0, -1]}
+      - {name: chord, at: [0, 0, "=height / 2"], faces: [-1, 0, 0]}
+    count: 3
+    where: ground-floor lobby (apse) and the east entrance vestibule
+    grammar_role: "rotational terminal; the LHS is an orthogonal room corner, the RHS its curved replacement"
+
+  - symbol: EN.WALL.END
+    name: Blank end wall (gable)
+    category: Envelope
+    ifc: IfcWall
+    params: {length: "=C.depth", thickness: "=C.wall_ext", height: "=C.storey - C.slab"}
+    geometry: {profile: rect, args: [0, "=length", "=-thickness / 2", "=thickness / 2"], axis: z, a0: 0, a1: "=height"}
+    ports:
+      - {name: base, at: ["=length / 2", 0, 0], faces: [0, 0, -1]}
+      - {name: out, at: ["=length / 2", "=-thickness / 2", "=height / 2"], faces: [0, -1, 0]}
+      - {name: corner_S, at: [0, 0, "=height / 2"], faces: [0, 0, 0]}
+      - {name: corner_N, at: ["=length", 0, "=height / 2"], faces: [0, 0, 0]}
+    count: 12
+    where: east and west gables of the block, all levels
+    grammar_role: "the boundary terminal: stops the repetition along x; may carry a door to SL.BALC.SEMI"
+
+  - symbol: EN.PARAPET
+    name: Parapet
+    category: Envelope
+    ifc: IfcWall
+    params: {length: "=C.bay", thickness: 0.20, height: 0.60}
+    geometry: {profile: rect, args: [0, "=length", "=-thickness / 2", "=thickness / 2"], axis: z, a0: 0, a1: "=height"}
+    ports:
+      - {name: base, at: ["=length / 2", 0, 0], faces: [0, 0, -1]}
+    count: null
+    count_note: about 40 pieces
+    where: roof edges of both blocks (1.20 m version on the L1 balcony)
+    grammar_role: attaches to a slab edge port; the guard rule for any accessible horizontal surface
+
+  - symbol: EN.PARAPET.CURVED
+    name: Curved parapet
+    category: Envelope
+    ifc: IfcWall
+    params: {radius: 2.40, thickness: 0.15, height: 1.10, sweep: 180}
+    geometry: {profile: arc, args: ["=radius - thickness", "=radius", 90, "=90 + sweep"], axis: z, a0: 0, a1: "=height"}
+    ports:
+      - {name: base, at: [0, 0, 0], faces: [0, 0, -1]}
+    count: 4
+    where: the semicircular west balconies
+    grammar_role: the same guard rule following a curved edge - shows the rule is edge-driven, not axis-driven
+
+  # ------------------------------------------------------------------ Division
+  - symbol: DV.WALL.PARTY
+    name: Party wall
+    category: Division
+    ifc: IfcWall
+    params: {length: "=C.depth", thickness: "=C.wall_ext", height: "=C.storey - C.slab"}
+    geometry: {profile: rect, args: [0, "=length", "=-thickness / 2", "=thickness / 2"], axis: z, a0: 0, a1: "=height"}
+    ports:
+      - {name: base, at: ["=length / 2", 0, 0], faces: [0, 0, -1]}
+      - {name: head, at: ["=length / 2", 0, "=height"], faces: [0, 0, 1]}
+      - {name: face_W, at: ["=length / 2", "=-thickness / 2", "=height / 2"], faces: [0, -1, 0]}
+      - {name: face_E, at: ["=length / 2", "=thickness / 2", "=height / 2"], faces: [0, 1, 0]}
+    count: null
+    count_note: about 150 pieces
+    where: between dwellings, on the bay lines; blind (no openings)
+    grammar_role: "the DIVIDE-X operator made material: one party wall = one new node pair in the graph"
+
+  - symbol: DV.WALL.CORE
+    name: Core wall (with door)
+    category: Division
+    ifc: IfcWall
+    params: {length: "=C.depth", thickness: "=C.wall_ext", height: "=C.storey - C.slab", door_at: 3.5, door_width: "=C.door_width", door_height: "=C.door_height"}
+    geometry: {profile: notched, args: [0, "=length", 0, "=height", [["=door_at", "=door_at + door_width", "=door_height"]]], axis: x, a0: "=-thickness / 2", a1: "=thickness / 2"}
+    ports:
+      - {name: base, at: ["=length / 2", 0, 0], faces: [0, 0, -1]}
+      - {name: door, at: ["=door_at + door_width / 2", 0, 0], faces: [0, 1, 0]}
+    count: null
+    count_note: about 40 pieces
+    where: around both stair cores, all levels
+    grammar_role: "same as DV.WALL.PARTY but with a door notch: the wall that a graph EDGE passes through"
+
+  - symbol: DV.WALL.CORR
+    name: Corridor wall (with entrance door)
+    category: Division
+    ifc: IfcWall
+    params: {length: "=C.bay", thickness: "=C.wall_corridor", height: "=C.storey - C.slab", door_at: 1.2, door_width: "=C.door_width", door_height: "=C.door_height"}
+    geometry: {profile: notched, args: [0, "=length", 0, "=height", [["=door_at", "=door_at + door_width", "=door_height"]]], axis: y, a0: "=-thickness / 2", a1: "=thickness / 2"}
+    ports:
+      - {name: base, at: ["=length / 2", 0, 0], faces: [0, 0, -1]}
+      - {name: door, at: ["=door_at + door_width / 2", 0, 0], faces: [0, 1, 0]}
+      - {name: face_corr, at: ["=length / 2", "=-thickness / 2", "=height / 2"], faces: [0, -1, 0]}
+      - {name: face_unit, at: ["=length / 2", "=thickness / 2", "=height / 2"], faces: [0, 1, 0]}
+    count: null
+    count_note: about 40 pieces
+    where: the internal street at L1 (y=12.41) and L4 (y=10.46)
+    grammar_role: the SPLIT-Y that produces the corridor; one door per dwelling = one edge corridor->unit
+
+  - symbol: DV.WALL.PART
+    name: Partition
+    category: Division
+    ifc: IfcWall
+    params: {length: 3.00, thickness: "=C.partition", height: "=C.storey - C.slab"}
+    geometry: {profile: rect, args: [0, "=length", "=-thickness / 2", "=thickness / 2"], axis: z, a0: 0, a1: "=height"}
+    ports:
+      - {name: base, at: ["=length / 2", 0, 0], faces: [0, 0, -1]}
+      - {name: start, at: [0, 0, "=height / 2"], faces: [-1, 0, 0]}
+      - {name: end, at: ["=length", 0, "=height / 2"], faces: [1, 0, 0]}
+    count: null
+    count_note: about 90 pieces
+    where: "inside the dwellings: bedroom, kitchen and bathroom divisions"
+    grammar_role: the light, non-structural DIVIDE inside a cell - free of the column grid, so it is the level where unit variants are generated
+
+  - symbol: DV.WALL.WC
+    name: WC partition (paired doors)
+    category: Division
+    ifc: IfcWall
+    params: {length: 2.00, thickness: "=C.partition", height: "=C.storey - C.slab", door_width: "=C.wc_door_width", door_height: "=C.door_height"}
+    geometry: {profile: notched, args: [0, "=length", 0, "=height", [[0.20, "=0.20 + door_width", "=door_height"], [1.10, "=1.10 + door_width", "=door_height"]]], axis: x, a0: "=-thickness / 2", a1: "=thickness / 2"}
+    ports:
+      - {name: base, at: ["=length / 2", 0, 0], faces: [0, 0, -1]}
+      - {name: door_1, at: ["=0.20 + door_width / 2", 0, 0], faces: [0, 1, 0]}
+      - {name: door_2, at: ["=1.10 + door_width / 2", 0, 0], faces: [0, 1, 0]}
+    count: 16
+    where: the F dwellings' paired WC/shower off the entrance hall, L4
+    grammar_role: "a repeated micro-rule: the same partition serves two cells - a shared-service motif"
+
+  # ------------------------------------------------------------------ Circulation
+  - symbol: CI.FLIGHT
+    name: Stair flight (half storey)
+    category: Circulation
+    ifc: IfcStair
+    params: {width: "=C.stair_width", run: 2.30, rise: "=C.storey / 2", thickness: "=C.flight_thickness"}
+    geometry: {profile: flight, args: ["=run", "=rise", "=thickness"], axis: y, a0: 0, a1: "=width"}
+    ports:
+      - {name: foot, at: [0, "=width / 2", 0], faces: [-1, 0, 0]}
+      - {name: head, at: ["=run", "=width / 2", "=rise"], faces: [1, 0, 0]}
+    count: null
+    count_note: about 60
+    where: both main cores, one pair per storey
+    grammar_role: the vertical CONNECT operator; its two ports are what make a graph edge between levels
+
+  - symbol: CI.LANDING
+    name: Stair landing
+    category: Circulation
+    ifc: IfcStair
+    params: {length: 3.06, depth: 1.22, thickness: "=C.slab"}
+    geometry: {profile: rect, args: [0, "=length", 0, "=depth"], axis: z, a0: "=-thickness", a1: 0}
+    ports:
+      - {name: top, at: ["=length / 2", "=depth / 2", 0], faces: [0, 0, 1]}
+      - {name: arrive, at: [0, "=depth / 2", "=-thickness / 2"], faces: [-1, 0, 0]}
+      - {name: depart, at: ["=length", "=depth / 2", "=-thickness / 2"], faces: [1, 0, 0]}
+    count: null
+    count_note: about 30
+    where: half-landing of each dogleg
+    grammar_role: "the turn: two CI.FLIGHT plus one CI.LANDING = the dogleg composite"
+
+  - symbol: CI.STAIR.K
+    name: K-unit stair (one storey, straight)
+    category: Circulation
+    ifc: IfcStair
+    params: {width: 1.20, run: 2.59, rise: "=C.storey", thickness: "=C.flight_thickness"}
+    geometry: {profile: flight, args: ["=run", "=rise", "=thickness"], axis: y, a0: 0, a1: "=width"}
+    ports:
+      - {name: foot, at: [0, "=width / 2", 0], faces: [-1, 0, 0]}
+      - {name: head, at: ["=run", "=width / 2", "=rise"], faces: [1, 0, 0]}
+    count: 8
+    where: inside each K dwelling, L1 to L2, against the party wall
+    grammar_role: "the element that turns two stacked cells into ONE dwelling node: the K duplex rule"
+
+  - symbol: CI.STAIR.F
+    name: F-unit stair (one storey, straight)
+    category: Circulation
+    ifc: IfcStair
+    params: {width: 1.05, run: 2.50, rise: "=C.storey", thickness: "=C.flight_thickness"}
+    geometry: {profile: flight, args: ["=run", "=rise", "=thickness"], axis: y, a0: 0, a1: "=width"}
+    ports:
+      - {name: foot, at: [0, "=width / 2", 0], faces: [-1, 0, 0]}
+      - {name: head, at: ["=run", "=width / 2", "=rise"], faces: [1, 0, 0]}
+    count: 32
+    where: inside each F dwelling, L3->L4 and L4->L5
+    grammar_role: "applied twice per dwelling: the split-level F duplex that spans the corridor level"
+
+  # ------------------------------------------------------------------ Opening
+  - symbol: OP.DOOR
+    name: Door (single pane)
+    category: Opening
+    ifc: IfcDoor
+    params: {width: "=C.door_width", height: "=C.door_height", thickness: "=C.pane"}
+    geometry: {profile: rect, args: [0, "=width", "=-thickness / 2", "=thickness / 2"], axis: z, a0: 0, a1: "=height"}
+    ports:
+      - {name: hinge, at: [0, 0, "=height / 2"], faces: [0, 0, 0]}
+      - {name: axis, at: ["=width / 2", 0, "=height / 2"], faces: [0, 1, 0]}
+    count: null
+    count_note: about 95
+    where: dwelling entrances, core doors, interior doors, balcony doors
+    grammar_role: "the OPENING terminal: it does not divide, it CONNECTS - every door is a graph edge"
+
+  - symbol: OP.DOOR.WC
+    name: WC door (single pane)
+    category: Opening
+    ifc: IfcDoor
+    params: {width: "=C.wc_door_width", height: "=C.door_height", thickness: "=C.pane"}
+    geometry: {profile: rect, args: [0, "=width", "=-thickness / 2", "=thickness / 2"], axis: z, a0: 0, a1: "=height"}
+    ports:
+      - {name: hinge, at: [0, 0, "=height / 2"], faces: [0, 0, 0]}
+      - {name: axis, at: ["=width / 2", 0, "=height / 2"], faces: [0, 1, 0]}
+    count: null
+    count_note: about 40
+    where: WC / shower / bathroom
+    grammar_role: narrow variant; the width is the only parameter that distinguishes service from habitable
+
+  # ------------------------------------------------------------------ Space (the graph-side terminals)
+  - symbol: SP.CELL.K
+    name: K dwelling volume (L section)
+    category: Space
+    ifc: IfcSpace
+    params: {bays: 2, levels: 2, corridor_level: 0, depth: "=C.depth", corridor: "=C.corridor", storey: "=C.storey", slab: "=C.slab"}
+    attributes: {type: "K: compact kitchen, no dining"}
+    geometry: {profile: section, args: ["=levels", "=corridor_level", "=depth", "=corridor", "=storey", "=slab"], axis: x, a0: 0, a1: "=bays * C.bay"}
+    ports:
+      - {name: entrance, at: ["=0.4 * bays * C.bay", "=corridor", 0], faces: [0, -1, 0]}
+      - {name: facade_S, at: ["=bays * C.bay / 2", 0, "=storey + 1.4"], faces: [0, -1, 0]}
+      - {name: facade_N, at: ["=bays * C.bay / 2", "=depth", 1.4], faces: [0, 1, 0]}
+    count: 8
+    count_note: the grammar makes 16 one-bay K cells (PLAN section 11, decision 1); R_PAIR is to contract the mirrored pairs into these 8
+    where: L1-L2, bays 3-18, in mirrored pairs
+    grammar_role: "the 2-level cell entered from its BOTTOM level: an L section; MIRROR-X of this cell is the rule that makes the pair"
+
+  - symbol: SP.CELL.F
+    name: F dwelling volume (U section)
+    category: Space
+    ifc: IfcSpace
+    params: {bays: 1, levels: 3, corridor_level: 1, depth: "=C.depth", corridor: "=C.corridor", storey: "=C.storey", slab: "=C.slab"}
+    attributes: {type: "F: duplex, no kitchen (communal dining)"}
+    geometry: {profile: section, args: ["=levels", "=corridor_level", "=depth", "=corridor", "=storey", "=slab"], axis: x, a0: 0, a1: "=bays * C.bay"}
+    ports:
+      - {name: entrance, at: ["=bays * C.bay / 2", "=corridor", "=corridor_level * storey"], faces: [0, -1, 0]}
+      - {name: facade_S, at: ["=bays * C.bay / 2", 0, 1.4], faces: [0, -1, 0]}
+      - {name: facade_N, at: ["=bays * C.bay / 2", "=depth", 1.4], faces: [0, 1, 0]}
+    count: 16
+    where: L3-L5, bays 3-18
+    grammar_role: "the 1-bay x 3-level cell entered from its MIDDLE level: the section that lets one corridor serve three floors - the key move of the whole building"
+
+  - symbol: SP.CORRIDOR
+    name: Corridor segment
+    category: Space
+    ifc: IfcSpace
+    params: {length: "=C.bay", depth: "=C.corridor", height: "=C.storey - C.slab"}
+    geometry: {profile: rect, args: [0, "=length", 0, "=depth"], axis: z, a0: 0, a1: "=height"}
+    ports:
+      - {name: west, at: [0, "=depth / 2", 1.2], faces: [-1, 0, 0]}
+      - {name: east, at: ["=length", "=depth / 2", 1.2], faces: [1, 0, 0]}
+      - {name: unit, at: ["=length / 2", "=depth", 1.2], faces: [0, 1, 0]}
+    count: 2
+    count_note: two streets of segments
+    where: L1 (K level) and L4 (F level), running the full 80 m
+    grammar_role: "the linear connector: a chain of segments whose end nodes attach to SP.STAIRWELL"
+
+  - symbol: SP.STAIRWELL
+    name: Stair core volume
+    category: Space
+    ifc: IfcSpace
+    params: {length: "=C.bay", depth: 5.01, height: "=C.storey - C.slab"}
+    geometry: {profile: rect, args: [0, "=length", 0, "=depth"], axis: z, a0: 0, a1: "=height"}
+    ports:
+      - {name: corridor, at: ["=length / 2", 0, 1.2], faces: [0, -1, 0]}
+      - {name: down, at: ["=length / 2", 3.0, 0], faces: [0, 0, -1]}
+      - {name: up, at: ["=length / 2", 3.0, "=height"], faces: [0, 0, 1]}
+    count: 14
+    count_note: 2 cores x 7 levels
+    where: bays 2 and 19, from the ground to the roof
+    grammar_role: "the only terminal with vertical ports: STACK-Z of stairwells is what makes the graph 3D"
+
+  - symbol: SP.HALL
+    name: Condenser hall (double height)
+    category: Space
+    ifc: IfcSpace
+    params: {length: 10.05, depth: 9.96, height: "=2 * C.storey - C.slab"}
+    attributes: {programme: gymnasium / dining / library}
+    geometry: {profile: rect, args: [0, "=length", 0, "=depth"], axis: z, a0: 0, a1: "=height"}
+    ports:
+      - {name: core, at: [5.0, "=depth", 1.2], faces: [0, 1, 0]}
+      - {name: entrance, at: ["=length", 5.0, 1.2], faces: [1, 0, 0]}
+      - {name: gallery, at: [5.0, 5.0, "=C.storey"], faces: [0, 0, 1]}
+    count: 2
+    where: "condenser block: the collective volume, with a gallery on one side"
+    grammar_role: "the social condenser: a single node of HIGH degree - the graph-level definition of 'collective'"
+
+  - symbol: SP.BRIDGE
+    name: Bridge / passage volume
+    category: Space
+    ifc: IfcSpace
+    params: {length: 2.34, depth: 11.90, height: "=C.storey - C.slab"}
+    geometry: {profile: rect, args: [0, "=length", 0, "=depth"], axis: z, a0: 0, a1: "=height"}
+    ports:
+      - {name: block, at: ["=length / 2", "=depth", 1.2], faces: [0, 1, 0]}
+      - {name: condenser, at: ["=length / 2", 0, 1.2], faces: [0, -1, 0]}
+    count: 1
+    where: L1, from the corridor of the block to the condenser core
+    grammar_role: "the bridging edge: removing this one terminal disconnects the graph into two components"

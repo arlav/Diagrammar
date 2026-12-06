@@ -28,6 +28,7 @@ relations:
   open: open
   stair: stair
 
+cell_free: [interface]        # node types that stand for no cell of their own
 occupiable: [ground, dwelling, corridor, stairwell, hall, gallery, bridge, interface]
 nonterminals: [mass, storey, bay]
 
@@ -46,6 +47,12 @@ dimensions:
   cb_core_length: 8.90
   cb_core_depth: 3.40
   bridge_width: 2.34
+  spandrel: 1.00
+  gallery_depth: 7.52
+  gallery_bite_from: 3.91
+  gallery_bite: 0.97
+  penthouse_from: 0.18
+  penthouse_to: 0.55
 
 parameters:
   bays: 22

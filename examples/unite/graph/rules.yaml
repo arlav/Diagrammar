@@ -6,7 +6,19 @@
   grammar: GA
   symbols: [SP.CORRIDOR, DV.WALL.CORR, OP.DOOR]
   description: The internal street runs through the MIDDLE of the section. A bay on a street level splits into a south band, the corridor and a north band, with a door from the corridor into each band. Narkomfin's street ran along the south face and left one band.
-  shape: {operation: SPLIT-Y twice + door walls}
+  shape:
+    note: SPLIT-Y twice; the two cut faces are corridor walls with their doors
+    operation: slice
+    target: [b]
+    lhs: {box: [0, "=D.bay", 0, "=D.depth", 0, "=D.storey"]}
+    output:
+      - {plane: y, at: "=D.depth / 2 - D.corridor / 2"}
+      - {plane: y, at: "=D.depth / 2 + D.corridor / 2"}
+    faces: {rel: door, access: door, Symbol: DV.WALL.CORR}
+    labels:
+      b: {at: ["=D.bay / 2", "=(D.depth / 2 - D.corridor / 2) / 2", "=D.storey / 2"]}
+      c: {at: ["=D.bay / 2", "=D.depth / 2", "=D.storey / 2"]}
+      n: {at: ["=D.bay / 2", "=(3 * D.depth / 2 + D.corridor / 2) / 2", "=D.storey / 2"]}
   group: "street on L{b.level}"
   label: "bay {b.bay}, L{b.level}"
   lhs:
@@ -31,7 +43,16 @@
   grammar: GA
   symbols: [SP.CELL.K]
   description: The cell entered from the street on its lower level. It takes the south half of the street level and the whole bay above, so that from the street one goes UP into the living space.
-  shape: {operation: merge - corridor}
+  shape:
+    note: the south band and the bay above become one cell, entered from below
+    operation: impose
+    target: [s, t]
+    lhs:
+      - {box: [0, "=D.bay", 0, "=D.depth / 2 - D.corridor / 2", 0, "=D.storey"]}
+      - {box: [0, "=D.bay", 0, "=D.depth", "=D.storey", "=2 * D.storey"]}
+    output: {prism: {profile: polygon, args: [[[0, 0], ["=D.depth / 2 - D.corridor / 2", 0], ["=D.depth / 2 - D.corridor / 2", "=D.storey"], ["=D.depth", "=D.storey"], ["=D.depth", "=2 * D.storey"], [0, "=2 * D.storey"]]], axis: x, a0: 0, a1: "=D.bay"}}
+    labels:
+      d: {at: ["=D.bay / 2", 1.0, "=D.storey / 2"]}
   group: "up cells from L{s.level}"
   label: "bay {s.bay}, L{s.level}-L{t.level}"
   lhs:
@@ -57,7 +78,16 @@
   grammar: GA
   symbols: [SP.CELL.F]
   description: The cell entered from the street on its upper level. It takes the north half of the street level and the whole bay below, so that from the street one goes DOWN. Up and down cells interlock, which is why one street serves three floors.
-  shape: {operation: merge - corridor}
+  shape:
+    note: the north band and the bay below become one cell, entered from above
+    operation: impose
+    target: [n, t]
+    lhs:
+      - {box: [0, "=D.bay", "=D.depth / 2 + D.corridor / 2", "=D.depth", "=D.storey", "=2 * D.storey"]}
+      - {box: [0, "=D.bay", 0, "=D.depth", 0, "=D.storey"]}
+    output: {prism: {profile: polygon, args: [[[0, 0], ["=D.depth", 0], ["=D.depth", "=2 * D.storey"], ["=D.depth / 2 + D.corridor / 2", "=2 * D.storey"], ["=D.depth / 2 + D.corridor / 2", "=D.storey"], [0, "=D.storey"]]], axis: x, a0: 0, a1: "=D.bay"}}
+    labels:
+      d: {at: ["=D.bay / 2", "=D.depth - 1.0", "=D.storey / 2"]}
   group: "down cells from L{n.level}"
   label: "bay {n.bay}, L{t.level}-L{n.level}"
   lhs:

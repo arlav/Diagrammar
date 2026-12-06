@@ -35,6 +35,7 @@ class Step:
     metrics: dict
     event: dict
     consequences: list = field(default_factory=list)   # (rule id, site label) applied automatically
+    results: list = field(default_factory=list)        # per site: {seen, names}, for the shape side
     decisions: int = 0                                   # how many of the chosen sites had competitors
     elapsed_ms: float = 0.0
     children: list = field(default_factory=list)
@@ -204,28 +205,30 @@ class Derivation:
         before = self.state
         state = before.copy()
         t0 = time.perf_counter()
-        applied = []
+        applied, results = [], []
         for site in chosen:
             # earlier applications may have consumed this site
             if applied and not rule.still_valid(site, Snapshot(state), self.env):
                 continue
-            rule.apply(state, site, self.env)
+            record = {}
+            rule.apply(state, site, self.env, record=record)
             applied.append(site)
+            results.append(record)
         consequences = self._consequences(state) if with_consequences else []
         # every node is placed from its cell once the step is complete: a rule need not know geometry,
         # and a band moves when its street is cut
         self._place(state, state.ids())
         elapsed = (time.perf_counter() - t0) * 1000
         event = diff(before, state)
-        event.update(rule=rule.id, operation=rule.verb, shape_operation=rule.shape.get("operation", ""),
+        event.update(rule=rule.id, operation=rule.verb, shape_operation=rule.shape.get("note") or rule.shape.get("operation", ""),
                      identity=rule.identity, sites=[s.key for s in applied],
                      params=dict(applied[0].params) if applied else {},
                      matched=sorted({n for s in applied for n in s.nodes}),
                      consequences=[dict(rule=r, label=l) for r, l in consequences])
         label = applied[0].label if len(applied) == 1 else f"{len(applied)} sites"
         return Step(max(self.steps) + 1, self.head, rule.id, applied, label, state, metrics(state), event,
-                    consequences=consequences, decisions=sum(1 for s in applied if s.key in decisive),
-                    elapsed_ms=elapsed)
+                    consequences=consequences, results=results,
+                    decisions=sum(1 for s in applied if s.key in decisive), elapsed_ms=elapsed)
 
     def preview(self, rule_id, selection=None):
         return self._rewrite(rule_id, selection)

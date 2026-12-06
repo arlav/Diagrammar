@@ -1,6 +1,6 @@
 # Variants: from a sequence of procedures to a grammar
 
-Branch `variants`. Status: options for discussion, nothing implemented yet. Date: 2026-10-03.
+Branch `variants`. Status: steps 1–6 of the plan in §9 done (2026-10-03); see §9 for what remains. First written 2026-10-03 as options for discussion.
 
 Theo's two questions:
 

@@ -61,7 +61,7 @@ export interface RuleInfo {
   grammar: string;
   description: string;
   symbols: string[];
-  shape: { operation?: string };
+  shape: { operation?: string; note?: string };
   auto: boolean;
   identity: boolean;
   params: Record<string, unknown>;

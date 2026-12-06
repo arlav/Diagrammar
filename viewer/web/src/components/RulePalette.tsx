@@ -77,7 +77,7 @@ function RuleEntry({ rule, open, toggle }: { rule: Rule; open: boolean; toggle: 
         <div className="rule-body">
           {card ? <RuleCard card={card} /> : <div className="card loading">drawing the rule…</div>}
           <p>{rule.description}</p>
-          {rule.shape?.operation && <div className="ops"><span><b>shape</b> {rule.shape.operation}</span></div>}
+          {rule.shape?.operation && <div className="ops"><span><b>shape</b> {rule.shape.operation}{rule.shape.note ? `: ${rule.shape.note}` : ""}</span></div>}
           {rule.symbols.length > 0 && <div className="chips">{rule.symbols.map((s) => <SymbolChip key={s} symbol={s} />)}</div>}
           {!rule.enabled && <div className="reason">No site matches in this state.</div>}
           {rule.enabled && <div className="groups">{rule.groups.map((g) => <Group key={g.label} rule={rule} group={g} />)}</div>}
