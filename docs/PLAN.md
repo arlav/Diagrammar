@@ -1,6 +1,6 @@
 # `topogrammar` — implementation plan (viewer first)
 
-Status: P0, P1, the `variants` branch (rules as data, free choice, pathways, Narkomfin → Unité; see `docs/variants.md`) and P2 (element data and shape rule packs; see `docs/shape_grammar.md`) complete. P3 (ledger and policy engine) next. Date: 2026-10-16.
+Status: P0, P1, the `variants` branch (rules as data, free choice, pathways, Narkomfin → Unité; see `docs/variants.md`) and P2 (element data and shape rule packs; see `docs/shape_grammar.md`) complete and pushed (`f38c833`). P3 (ledger and policy engine) next, not started; where to begin is in §15. Date: 2026-12-21.
 Source brief: `BRIEF_topogrammar_ClaudeCode (1).md`. Prototype: `domnarkomfin_grammar_files/`.
 
 ## 1. Decisions taken
@@ -210,3 +210,51 @@ Full results in `docs/occt8_probe.md`.
 ## 14. Questions for Wassim
 
 As listed in §8 of the brief; answers collected in `docs/wassim_questions.md`.
+
+## 15. P3: where to start
+
+Not started as of 2026-12-21. Milestone M3 in the brief (§6 there); design in brief axes B, C and E.
+The brief asks for tests first: M3 and M4 encode the research claim.
+
+**Done when:** the six relations are classified on the Narkomfin derivation; party-wall faces carry
+`Symbol=DV.WALL.PARTY` from the rule; MERGED conflicts are reported; the ledger serialises and hashes
+deterministically; ledger overhead < 10 % of rule application time.
+
+**Where it plugs in.** `ShapeDerivation.apply` (`topogrammar/shape/derivation.py`) already calls
+`ShapeGrammar.History(application=...)` for every application and only counts the records by relation.
+The ledger takes those records instead. `topogrammar/provenance/` and `topogrammar/registry/` are empty
+scaffolds waiting for it.
+
+**Order of work.**
+
+1. *Tests first* (`tests/test_provenance.py`): ledger schema round-trips through JSON; two runs of the
+   as-built derivation give the same hash; every application yields at least one classified event;
+   the 168 party-wall faces get `DV.WALL.PARTY` through the policy, not by the tool carrying it;
+   `cell` (R_CELL: bands → one dwelling) and `merge`/`merge_more` (R_MERGE) produce MERGED events with
+   their conflicts reported.
+2. *Ledger* (option B3, `topogrammar/provenance/ledger.py`): one event per relation per application,
+   `(rule_id, site, relation, source_ids, target_ids, params)`, keyed by semantic ids (graph node ids,
+   face roles), never kernel hashes (finding S4). Hash chain over (rule id, semantic match ids,
+   relation sets, state hash) = the derivation id (brief option E2), in `topogrammar/registry/`.
+3. *Classifier*: map `History()` records to the six grammar relations. Settled so far:
+   - a tool face reported `modified` (M0 probe) or `unchanged` (S7) is GENERATED;
+   - a cell whose volume is unchanged and whose only change is split boundary faces is UNCHANGED (S5);
+   - a target with several sources is MERGED;
+   - corridor segments removed by `core` (R_CORE) are DELETED. The brief's COPIED example (MIRROR-X)
+     does not occur yet: `pair_mark` only marks K pairs, so a test may need a rule that copies.
+   History is silent and identity does not resolve: record the gap, never match geometrically.
+4. *Policy engine*: post-pass over ledger events; C3 (rule morphism, in the rule's `shape:` block)
+   overrides C2 (per-key schema) overrides C1 (relation default). MERGED strategies: `first`, `last`,
+   `role:<name>`, `union`, `sum`/`max`/`min`, `rule`, `flag`. Move the party-wall dictionary from the
+   tool face to a C3 declaration on `bay` (R_BAY). Resolve S6 here: the street rule restates the faces it
+   divides within the corridor.
+5. *Upstream proposal*: `docs/upstream_proposal.md`, a policy callable on `transfer_by_history`, for
+   Wassim rather than a fork.
+
+**Open, not blocking the start.**
+
+- Wassim questions 2 (GENERATED stops inheriting?) and 5 (relation per source/target pair in
+  `History()`, MERGED included) shape the classifier; 6-8 from P2 are pending too.
+- Theo to confirm the corrected V2-V4 dwelling figures (finding 9) and finding 11.
+- Shape side cost (about 0.5 s per application, 87 s as built, S3). Not a P3 blocker; it matters for
+  P4's budgets and for the viewer following the shape side.

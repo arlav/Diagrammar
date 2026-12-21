@@ -1,6 +1,6 @@
 # P2: the element dictionary and the shape grammar
 
-Status: M1 and M2 done, 2026-10-16. Branch `variants`.
+Status: M1 and M2 done, 2026-10-16 (committed `f38c833`). Branch `variants`. Next: M3, see `docs/PLAN.md` §15.
 
 P2 asked for two things (PLAN section 8): the 33 element types load from data and each builder returns
 one valid Cell (M1); the shape rule packs run on `topologicpy.ShapeGrammar`, the as-built derivation
